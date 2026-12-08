@@ -40,7 +40,7 @@ The browser shows each agent working in real time, and an in-app **Product Guide
 
 ```bash
 uv sync                  # install (Python 3.13)
-make start               # http://127.0.0.1:8000: live if ANTHROPIC_API_KEY works, else demo mode
+make start               # http://127.0.0.1:8000: live if OPENAI_API_KEY works, else demo mode
 ```
 
 Open **http://127.0.0.1:8000**, type a requirement and click **Generate Intelligent SDLC Blueprint**. No API key is needed to try it: without one the app runs in demo mode (see [Live mode and demo mode](#live-mode-and-demo-mode)).
@@ -53,7 +53,7 @@ Browser ──HTTP / Server-Sent Events──▶ FastAPI ──▶ Master Orches
                               Agents (PM · BA · Architect · Developer · QA) ◀┤
                                          │                                   │
                                          ▼                                   │
-                              LLM Service ──▶ Claude API (live) │ Simulator (demo)
+                              LLM Service ──▶ OpenAI API (live) │ Simulator (demo)
                                                                              │
                               Evaluator gate after every handoff ◀───────────┘
                               (pass · retry · escalate to a human)
@@ -81,7 +81,7 @@ flowchart LR
 The pieces, from the outside in:
 
 - **Browser UI** (`src/sdlc_loop/web/static`): plain HTML, CSS and JavaScript served by FastAPI from the same origin, with no build step. It follows each run over Server-Sent Events, so every agent start, verdict and retry appears as it happens, with polling as a fallback.
-- **LLM Service** (`src/sdlc_loop/llm`): one interface shared by every agent and the evaluator. Live mode plugs in the Claude API; demo mode plugs in curated examples or the local simulator.
+- **LLM Service** (`src/sdlc_loop/llm`): one interface shared by every agent and the evaluator. Live mode plugs in the OpenAI API; demo mode plugs in curated examples or the local simulator.
 - **Master Orchestrator** (`src/sdlc_loop/orchestrator/master.py`):
   - Redacts personal data from the requirement.
   - Validates it: free rule checks first, then either a demo-mode match or a cheap LLM triage in live mode.
@@ -90,8 +90,8 @@ The pieces, from the outside in:
 - **Pipeline** (`src/sdlc_loop/graph`): a LangGraph state machine. Each agent is a node, and each evaluator gate is a node followed by conditional edges (PASS / RETRY / ESCALATE). Human review pauses the graph with `interrupt()`. A SQLite checkpointer saves state after every step, so a paused run survives a restart.
 - **Evaluator** (`src/sdlc_loop/agents/evaluator.py`). Checks run cheapest first:
   1. A deterministic pre-gate that costs 0 tokens.
-  2. A Haiku judge.
-  3. A Sonnet re-score, only when the Haiku result is borderline or about to page a human.
+  2. A GPT-4.1 mini judge.
+  3. A GPT-4.1 re-score, only when the GPT-4.1 mini result is borderline or about to page a human.
 
   **Code, not a model, computes the verdict:** PASS needs a mean score ≥ 4.0, every dimension ≥ 3, and no dimension scored 1.
 - **Audit log** (`src/sdlc_loop/governance/audit.py`): append-only and hash-chained. The browser view, the metrics and the cost reports are all computed from it.
@@ -144,7 +144,7 @@ Status colours are consistent everywhere: blue running, gray waiting, orange ret
 │   ├── graph/          LangGraph state machine: stages, nodes, routing rules, checkpointing
 │   ├── agents/         one module per agent + the evaluator
 │   ├── prompts/        agent prompts as .md files (reviewable in diffs)
-│   ├── llm/            Anthropic client, Batch API client, model router, cache layout, costs
+│   ├── llm/            OpenAI client, Batch API client, model router, cache layout, costs
 │   ├── demo/           demo mode: curated examples + the local simulator
 │   ├── quality/        deterministic pre-gate checks
 │   ├── tools/          code verifier (syntax check + optional sandboxed test run)
@@ -166,7 +166,7 @@ Status colours are consistent everywhere: blue running, gray waiting, orange ret
 
 - **Python 3.13.** `uv` installs it automatically if it is missing.
 - **[uv](https://docs.astral.sh/uv/)** 0.5 or later, the package manager. Install with `curl -LsSf https://astral.sh/uv/install.sh | sh`.
-- **Optional: an Anthropic API key** for live mode.
+- **Optional: an OpenAI API key** for live mode.
 - **Optional: Docker** for the container setup.
 
 ## Installation
@@ -174,7 +174,7 @@ Status colours are consistent everywhere: blue running, gray waiting, orange ret
 ```bash
 git clone <repo-url> robert-walters-ai-orchestrator && cd robert-walters-ai-orchestrator
 uv sync                          # creates .venv from uv.lock (reproducible)
-cp .env.example .env             # then add ANTHROPIC_API_KEY for live mode (optional)
+cp .env.example .env             # then add OPENAI_API_KEY for live mode (optional)
 make test                        # 122 offline tests, about 3 s
 ```
 
@@ -184,10 +184,10 @@ Settings are read from the environment or from `.env`. The full list with commen
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Enables live mode. Read only by the Anthropic SDK. |
+| `OPENAI_API_KEY` | — | Enables live mode. Read only by the OpenAI SDK. |
 | `SDLC_MODE` | `auto` | `auto`: live if the key is found **and verified**, otherwise demo. `live`: fail at startup without a working key. `demo`: never call the API. |
 | `SDLC_VERIFY_CREDENTIALS` | `true` | One free `models.retrieve` call at startup, to check the key. |
-| `SDLC_TIER1_MODEL` / `SDLC_TIER2_MODEL` | `claude-haiku-4-5-20251001` / `claude-sonnet-5` | Cheap and strong model tiers. |
+| `SDLC_TIER1_MODEL` / `SDLC_TIER2_MODEL` | `gpt-4.1-mini` / `gpt-4.1` | Cheap and strong model tiers. |
 | `SDLC_DATA_DIR` | `var` | Where the audit log and checkpoints are stored. |
 | `SDLC_API_KEYS` | empty (open) | `key:role,…` with roles `operator`, `reviewer` and `auditor`. |
 | `SDLC_MAX_RETRIES_PER_HANDOFF` | `2` | Retries before a human is paged. |
@@ -208,6 +208,7 @@ sdlc serve                        # or: python -m sdlc_loop.cli serve
 
 | Goal | Command |
 |---|---|
+| Local browser app without app API-key authentication (127.0.0.1 only) | `make local` |
 | Start the whole application (UI + API + pipeline) | `make start`, or `uv run sdlc serve` |
 | Development server with auto-reload | `make dev`, or `uv run sdlc serve --reload` |
 | Production server | `make prod`, or `uv run sdlc serve --host 0.0.0.0 --mode live` |
@@ -217,6 +218,10 @@ sdlc serve                        # or: python -m sdlc_loop.cli serve
 | Tests / lint | `make test` / `make lint` |
 
 The web UI, the API and the pipeline are **one process**. There is no separate frontend server: FastAPI serves the UI's static files.
+
+`make local` overrides `SDLC_API_KEYS` for that process and binds to `127.0.0.1`. It uses OpenAI when `OPENAI_API_KEY` works, otherwise the demo simulator. To keep app authentication enabled, use `make start` and enter an operator key from `SDLC_API_KEYS` in the sidebar's **App API key** field. The OpenAI key belongs in `.env`, not in that field.
+
+In PyCharm, select **SDLC Web App** in the run configuration dropdown, then click **Run** or **Debug**. The saved configuration uses `.venv/bin/python`, the project working directory and the `src` import path, with the same localhost-only app authentication setting as `make local`. It reads `OPENAI_API_KEY` from `.env` and uses demo mode when no working key is available. Auto-reload is off so debugging stays in one process. Stop any terminal server using port 8000 before launching this configuration.
 
 ## Entry points
 
@@ -235,12 +240,12 @@ The web UI, the API and the pipeline are **one process**. There is no separate f
 
 | | **Live mode** | **Demo mode** |
 |---|---|---|
-| Turned on by | A working `ANTHROPIC_API_KEY` (auto), or `SDLC_MODE=live` | No key, a rejected key (auto), or `SDLC_MODE=demo` |
-| Agents | Claude Haiku 4.5 / Sonnet 5, routed by risk | Curated example outputs, or the **local simulator** |
+| Turned on by | A working `OPENAI_API_KEY` (auto), or `SDLC_MODE=live` | No key, a rejected key (auto), or `SDLC_MODE=demo` |
+| Agents | GPT-4.1 mini / GPT-4.1, routed by risk | Curated example outputs, or the **local simulator** |
 | Any requirement? | Yes: real generation | Yes: curated examples replay; **any other requirement runs through the simulator** |
-| Evaluator | Claude judges (Haiku, then Sonnet confirmation) | Rule-based judge that scores the actual artifact |
+| Evaluator | OpenAI judges (GPT-4.1 mini, then GPT-4.1 confirmation) | Rule-based judge that scores the actual artifact |
 | Cost | Real tokens, reported per call | $0 |
-| Shown in the UI as | "Live mode · Claude", runs badged "Claude (live)" | "Demo mode", runs badged "Curated example" or "Simulated (no model)" |
+| Shown in the UI as | "Live mode · OpenAI", runs badged "OpenAI (live)" | "Demo mode", runs badged "Curated example" or "Simulated (no model)" |
 
 In both modes the orchestrator, the evaluator gates, the retry and escalation rules, the human-review flow, the code verifier and the audit log are **the same code**. Only the LLM backend differs.
 
@@ -250,7 +255,7 @@ In both modes the orchestrator, the evaluator gates, the retry and escalation ru
 - Its first Product Manager draft is deliberately thin, so the evaluator rejects it (score 3.8) and the retry passes (4.6). This shows the retry logic on *any* requirement, e.g. "Evaluator Rejects PM Output (Retry Logic)".
 - It is not a language model and is never presented as one: every simulated call reports the model `local-simulator` at $0.
 
-**Switching to live mode.** Put `ANTHROPIC_API_KEY=...` in `.env` (or export it) and restart. At startup the server checks the key with a free API call:
+**Switching to live mode.** Put `OPENAI_API_KEY=...` in `.env` (or export it) and restart. At startup the server checks the key with a free API call:
 
 - If the key works, the UI shows *Live mode*.
 - If it is rejected, `auto` falls back to demo mode and the status bar says why. `SDLC_MODE=live` refuses to start instead of silently degrading.
@@ -334,10 +339,10 @@ _Not yet recorded: this build was developed without API credentials. `make eval`
 
 Seven levers, each switchable so its effect can be measured. Details and tradeoffs: [docs/cost-optimization.md](docs/cost-optimization.md).
 
-- **Model routing by risk.** Haiku runs PM, BA, QA and the first-pass judge; Sonnet always runs Architect and Dev, and any final retry.
-- **Tiered evaluator.** Sonnet re-scores only borderline results or results about to page a human.
+- **Model routing by risk.** GPT-4.1 mini runs PM, BA, QA and the first-pass judge; GPT-4.1 always runs Architect and Dev, and any final retry.
+- **Tiered evaluator.** GPT-4.1 re-scores only borderline results or results about to page a human.
 - **Deterministic pre-gate.** Structural defects are rejected in code for 0 tokens.
-- **Prompt caching.** A shared, byte-identical prefix is cached per model (effective on Sonnet; the Haiku prefix is below its 4,096-token minimum, which the doc explains).
+- **Prompt caching.** OpenAI automatically caches matching prefixes from 1,024 tokens on both model tiers; actual cache hits are tracked per call.
 - **Minimal context.** Each agent receives only the upstream artifact it needs.
 - **Structured outputs** with one bounded repair call.
 - **The Batch API** for eval runs, at 50% of the price.
@@ -348,7 +353,7 @@ The orchestrator also rejects non-requirements *before* any pipeline tokens are 
 
 Details: [docs/governance.md](docs/governance.md).
 
-- **Secrets.** `ANTHROPIC_API_KEY` is read only by the Anthropic SDK and never stored in settings, logs or checkpoints. `.env` is git-ignored and blocked by a pre-commit hook.
+- **Secrets.** `OPENAI_API_KEY` is read only by the OpenAI SDK and never stored in settings, logs or checkpoints. `.env` is git-ignored and blocked by a pre-commit hook.
 - **PII.** The requirement is redacted before any model call or log write, and audit payloads are redacted again on write.
 - **Audit.** Append-only (database triggers) and hash-chained. `sdlc verify-audit` detects tampering.
 - **Access control.** API keys map to roles; only a **reviewer** can resume an escalated run, and the reviewer's identity is recorded.
@@ -360,7 +365,8 @@ Details: [docs/governance.md](docs/governance.md).
 
 | Symptom | Cause and fix |
 |---|---|
-| Banner says **Demo mode** although you set a key | Read the banner's reason. "No Anthropic credentials were found": the key is not in the environment or in `.env` in the directory you started from. "…was rejected (401)": the key is wrong. Restart after fixing. |
+| `401: missing or invalid X-API-Key` | App authentication is enabled by `SDLC_API_KEYS`. Enter the operator key (the part before `:operator`) in the sidebar, or restart with `make local` for localhost use without app authentication. `OPENAI_API_KEY` is a separate provider credential. |
+| Banner says **Demo mode** although you set a key | Read the banner's reason. "No OpenAI credentials were found": the key is not in the environment or in `.env` in the directory you started from. "…was rejected (401)": the key is wrong. Restart after fixing. |
 | `sdlc serve --mode live` exits at startup | Intended: live mode was forced without a working key. Use `--mode auto` or `--mode demo`. |
 | `Address already in use` | Another server is on port 8000: `make start PORT=8001`, or stop it with `lsof -ti tcp:8000 \| xargs kill`. |
 | The page loads but nothing happens on submit | Check the browser console and the server log. With `SDLC_API_KEYS` set, enter an API key in the sidebar. |

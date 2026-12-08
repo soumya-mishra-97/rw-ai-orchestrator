@@ -1,17 +1,16 @@
 """Model catalog: capabilities and list prices that routing and costing depend on.
 
-Prices are USD per million tokens (Anthropic first-party list prices).
-``cache_min_tokens`` is the minimum cacheable prefix for the model — a shorter
-prefix silently does not cache, which matters for the cost write-up: our
-shared prefix clears Sonnet 5's 1,024-token minimum but not Haiku 4.5's 4,096.
+Prices are USD per million tokens (OpenAI first-party list prices).
+GPT-4.1 models cache prefixes automatically from 1,024 tokens, with no write
+premium and cached reads at 25% of the normal input price.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-CACHE_WRITE_MULTIPLIER = 1.25  # 5-minute TTL write
-CACHE_READ_MULTIPLIER = 0.10
+CACHE_WRITE_MULTIPLIER = 1.0  # GPT-4.1 has no cache-write premium
+CACHE_READ_MULTIPLIER = 0.25
 BATCH_DISCOUNT = 0.50
 
 
@@ -28,11 +27,10 @@ class ModelSpec:
 _CATALOG: dict[str, ModelSpec] = {
     spec.model_id: spec
     for spec in (
-        ModelSpec("claude-haiku-4-5-20251001", "Claude Haiku 4.5", 1.00, 5.00, 4096, False),
-        ModelSpec("claude-haiku-4-5", "Claude Haiku 4.5", 1.00, 5.00, 4096, False),
-        ModelSpec("claude-sonnet-5", "Claude Sonnet 5", 2.00, 10.00, 1024, True),
-        ModelSpec("claude-sonnet-4-6", "Claude Sonnet 4.6", 3.00, 15.00, 1024, True),
-        ModelSpec("claude-opus-5", "Claude Opus 5", 5.00, 25.00, 512, True),
+        ModelSpec("gpt-4.1-mini", "GPT-4.1 mini", 0.40, 1.60, 1024, False),
+        ModelSpec("gpt-4.1-mini-2025-04-14", "GPT-4.1 mini", 0.40, 1.60, 1024, False),
+        ModelSpec("gpt-4.1", "GPT-4.1", 2.00, 8.00, 1024, False),
+        ModelSpec("gpt-4.1-2025-04-14", "GPT-4.1", 2.00, 8.00, 1024, False),
         # Demo-mode stand-in (sdlc_loop.demo.simulator): no model, no cost.
         ModelSpec("local-simulator", "Local simulator (no model)", 0.0, 0.0, 0, False),
     )

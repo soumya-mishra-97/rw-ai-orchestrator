@@ -35,8 +35,8 @@
     <div class="sidebar-foot">
       <button id="theme-toggle" class="btn ghost small" type="button" aria-pressed="false">Light theme</button>
       <label id="apikey-wrap" class="apikey" hidden>
-        <span>API key</span>
-        <input id="apikey" type="password" autocomplete="off" placeholder="X-API-Key">
+        <span>App API key</span>
+        <input id="apikey" type="password" autocomplete="off" placeholder="Key from SDLC_API_KEYS" title="App access key from SDLC_API_KEYS, separate from your OpenAI API key">
       </label>
     </div>
   </aside>
@@ -240,12 +240,12 @@ PM ─▶ Gate ─▶ BA ─▶ Gate ─▶ Architect ─▶ Gate ─▶ Develop
   ▼
 LLM Service   (one shared interface for every agent and the evaluator)
   │
-  ├─▶ Claude API        Live mode
+  ├─▶ OpenAI API        Live mode
   └─▶ Local simulator   Demo mode</pre>
           <div class="two-col">
             <div class="mini-card">
               <h3><span class="dot passed"></span>Live mode</h3>
-              <p>Agents call Claude: Haiku for extraction-style work and first-pass judging, Sonnet for design,
+              <p>Agents call OpenAI: GPT-4.1 mini for extraction-style work and first-pass judging, GPT-4.1 for design,
                 code and borderline re-scoring. Any requirement produces real generated output, and tokens and
                 cost are reported by the API.</p>
             </div>
@@ -256,8 +256,8 @@ LLM Service   (one shared interface for every agent and the evaluator)
                 cost is $0, and every such run is labelled.</p>
             </div>
           </div>
-          <h3>Switching with ANTHROPIC_API_KEY</h3>
-          <p>At startup the server looks for <code>ANTHROPIC_API_KEY</code> (environment or <code>.env</code>) and checks it
+          <h3>Switching with OPENAI_API_KEY</h3>
+          <p>At startup the server looks for <code>OPENAI_API_KEY</code> (environment or <code>.env</code>) and checks it
             with one free API call. A working key starts <b>live mode</b>; no key, or a rejected key, starts
             <b>demo mode</b> and the status bar explains why. Force a mode with <code>SDLC_MODE=live</code> or
             <code>SDLC_MODE=demo</code>. Both modes run the same orchestrator, evaluator, retry logic and audit trail;
@@ -331,14 +331,14 @@ LLM Service   (one shared interface for every agent and the evaluator)
         <section id="g-cost" class="guide-section">
           <h2>Token &amp; cost optimisation</h2>
           <div class="grid-cards">
-            <div class="mini-card"><h3>Model routing</h3><p>Cheap Haiku for PM, BA, QA and first-pass judging; Sonnet only where mistakes are expensive (Architect, Developer, final retries).</p></div>
+            <div class="mini-card"><h3>Model routing</h3><p>Cheap GPT-4.1 mini for PM, BA, QA and first-pass judging; GPT-4.1 only where mistakes are expensive (Architect, Developer, final retries).</p></div>
             <div class="mini-card"><h3>Tiered evaluator</h3><p>The stronger judge re-scores only borderline results or results about to page a human.</p></div>
             <div class="mini-card"><h3>Prompt caching &amp; reuse</h3><p>A byte-identical shared prefix (rules and rubric) is cached per model and reused by every agent.</p></div>
             <div class="mini-card"><h3>Minimal context</h3><p>Each agent receives only the upstream artifact it needs, never the whole history.</p></div>
             <div class="mini-card"><h3>Zero-cost pre-gate</h3><p>Structural defects are rejected in code before any judge tokens are spent.</p></div>
             <div class="mini-card"><h3>Simulator fallback</h3><p>Without a key, demo mode exercises the full workflow for $0.</p></div>
             <div class="mini-card"><h3>Token tracking</h3><p>Every call's input, output and cache tokens and cost are logged; Run Metrics shows them per agent.</p></div>
-            <div class="mini-card"><h3>Batch API</h3><p>Evaluation runs can go through the Message Batches API at half price.</p></div>
+            <div class="mini-card"><h3>Batch API</h3><p>Evaluation runs can go through the OpenAI Batch API at half price.</p></div>
           </div>
         </section>
 
@@ -347,7 +347,7 @@ LLM Service   (one shared interface for every agent and the evaluator)
           <ul class="checklist">
             <li><b>PII handling</b>: the requirement is redacted (emails, card numbers, phone numbers and more) before any model call or log write, and audit payloads are redacted again.</li>
             <li><b>Audit trail</b>: append-only and hash-chained; <code>sdlc verify-audit</code> detects tampering.</li>
-            <li><b>Secrets</b>: the API key is read only by the Anthropic SDK; it is never stored in settings, logs or run state. <code>.env</code> is git-ignored.</li>
+            <li><b>Secrets</b>: the API key is read only by the OpenAI SDK; it is never stored in settings, logs or run state. <code>.env</code> is git-ignored.</li>
             <li><b>Access control</b>: with <code>SDLC_API_KEYS</code> set, keys map to roles; only a reviewer can resume an escalated run, and their identity is recorded.</li>
             <li><b>Environment variables</b>: every setting is configured through <code>SDLC_*</code> variables or <code>.env</code>; see <code>.env.example</code>.</li>
             <li><b>Browser</b>: a strict Content-Security-Policy, and model output is always shown as text, never executed as HTML.</li>
@@ -379,7 +379,7 @@ sdlc serve                         # or: python -m sdlc_loop.cli serve</code></p
             <dt>“Port 8000 is already in use”</dt>
             <dd>Another copy is running. Stop it with <code>lsof -ti tcp:8000 | xargs kill</code>, or start on another port with <code>sdlc serve --port 8001</code>.</dd>
             <dt>The status bar says Demo Mode although I set a key</dt>
-            <dd>The status bar shows the reason. Put <code>ANTHROPIC_API_KEY</code> in the environment or in <code>.env</code> in the directory you start from, then restart.</dd>
+            <dd>The status bar shows the reason. Put <code>OPENAI_API_KEY</code> in the environment or in <code>.env</code> in the directory you start from, then restart.</dd>
             <dt>A run stops at “Needs review”</dt>
             <dd>Expected: the Evaluator escalated. Use the review panel to accept, retry with guidance, or abort.</dd>
             <dt>A live run shows Failed</dt>

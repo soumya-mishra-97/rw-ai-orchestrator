@@ -18,8 +18,8 @@ from sdlc_loop.schemas import Handoff, HumanDecision, RunStatus, Verdict
 from sdlc_loop.services import RunService, build_container
 from tests.conftest import ServiceFactory, judge
 
-SONNET = "claude-sonnet-5"
-HAIKU = "claude-haiku-4-5-20251001"
+TIER2 = "gpt-4.1"
+TIER1 = "gpt-4.1-mini"
 CRITICAL = judge(3, 2, 1, 3, 3, feedback="assumes a REST API the mainframe does not have")
 
 
@@ -55,9 +55,9 @@ def test_happy_path_with_one_architect_retry(
     # QA's execution report is attached by code, not claimed by the model
     assert snap.artifacts["test_plan"]["execution"]["files_checked"] == 4
     # routing: PM/BA/QA/judge on Tier 1, Architect/Dev on Tier 2
-    assert {c.model_id for c in _calls(llm, "persona:pm")} == {HAIKU}
-    assert {c.model_id for c in _calls(llm, "persona:architect")} == {SONNET}
-    assert {c.model_id for c in _calls(llm, "persona:dev")} == {SONNET}
+    assert {c.model_id for c in _calls(llm, "persona:pm")} == {TIER1}
+    assert {c.model_id for c in _calls(llm, "persona:architect")} == {TIER2}
+    assert {c.model_id for c in _calls(llm, "persona:dev")} == {TIER2}
 
 
 def test_audit_trail_is_complete_and_intact(
@@ -133,7 +133,7 @@ def test_human_retry_passes_guidance_and_forces_tier2(
     assert snap.status is RunStatus.COMPLETE
     third = _calls(llm, "persona:architect")[2]
     assert guidance in third.user_content
-    assert third.model_id == SONNET
+    assert third.model_id == TIER2
     assert _evals(snap, Handoff.ARCHITECT_TO_DEV)[-1].verdict is Verdict.PASS
 
 
@@ -165,7 +165,7 @@ def test_non_critical_failures_exhaust_retries_with_tier_escalation(
     assert all(
         e.judge_escalated and e.tier1_overall_score == 3.2 for e in ba
     )  # borderline -> Tier 2
-    assert [c.model_id for c in _calls(llm, "persona:ba")] == [HAIKU, HAIKU, SONNET]
+    assert [c.model_id for c in _calls(llm, "persona:ba")] == [TIER1, TIER1, TIER2]
     final_prompt = _calls(llm, "persona:ba")[2].user_content
     assert "<evaluator_feedback_1>" in final_prompt and "<evaluator_feedback_2>" in final_prompt
     assert snap.status is RunStatus.BLOCKED_FOR_HUMAN

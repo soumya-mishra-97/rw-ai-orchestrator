@@ -18,7 +18,7 @@ from sdlc_loop.schemas.common import Persona, StrictModel
 @dataclass(frozen=True, slots=True)
 class SystemBlock:
     text: str
-    cache: bool = False  # place a cache_control breakpoint at the end of this block
+    cache: bool = False  # allow reuse of the stable prompt prefix
 
 
 @dataclass(frozen=True, slots=True)

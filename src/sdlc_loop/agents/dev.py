@@ -17,7 +17,7 @@ from sdlc_loop.schemas.common import Persona
 class DevAgent(PersonaAgent):
     persona = Persona.DEV
     output_model = Implementation
-    max_tokens = 32000  # generated code + adaptive thinking; streamed
+    max_tokens = 32000  # generated code; streamed
 
     def context_sections(self, state: SDLCState) -> list[ContextSection]:
         design, req = state.get("design"), state.get("requirements")

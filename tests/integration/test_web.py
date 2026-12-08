@@ -56,7 +56,7 @@ def test_config_drives_the_ui(client_for: Callable[..., TestClient]) -> None:
         "Dev→QA",
     ]
     assert len(body["dimensions"]) == 5
-    assert body["tier2_model"] == {"id": "claude-sonnet-5", "name": "Claude Sonnet 5"}
+    assert body["tier2_model"] == {"id": "gpt-4.1", "name": "GPT-4.1"}
     assert [a["gate"] for a in body["agents"]] == [
         "PM→BA",
         "BA→Architect",

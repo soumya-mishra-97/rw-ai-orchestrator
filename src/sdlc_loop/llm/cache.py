@@ -1,14 +1,14 @@
 """Prompt-cache layout.
 
-Render order on the API is ``tools → system → messages`` and caching is a
-byte-exact prefix match, so the layout is:
+OpenAI automatically caches byte-identical prefixes of at least 1,024 tokens.
+The layout keeps stable instructions first:
 
-1. shared preamble + rubric — identical on every call, breakpoint #1
-2. persona system prompt — identical for every call of that persona, breakpoint #2
-3. user message — the per-call artifacts (never cached)
+1. shared preamble + rubric — identical on every call
+2. persona system prompt — identical for every call of that persona
+3. user message — the per-call artifacts
 
-Nothing volatile (timestamps, run ids, attempt numbers) is allowed above the
-user message; those go in ``CallTags`` which never reach the prompt.
+With caching enabled, volatile timestamps, run ids and attempt numbers stay in
+``CallTags`` rather than instructions. Cache hits also depend on model and schema.
 """
 
 from __future__ import annotations
@@ -35,9 +35,8 @@ class CachePolicy:
         preamble = shared_preamble()
         prefix_tokens = estimate_tokens(preamble) + estimate_tokens(persona_prompt)
         eligible = prefix_tokens >= spec.cache_min_tokens
-        # Marking a too-short prefix is harmless (the API just does not cache it and
-        # charges no write premium), so we mark whenever caching is enabled and let
-        # measured cache_read_input_tokens tell the truth.
+        # Cache hits are automatic; API-reported cached tokens determine actual savings.
+        # Disabled caching adds a unique prefix in the transport for the ablation.
         mark = self._enabled
         return CachePlan(
             blocks=(SystemBlock(preamble, cache=mark), SystemBlock(persona_prompt, cache=mark)),

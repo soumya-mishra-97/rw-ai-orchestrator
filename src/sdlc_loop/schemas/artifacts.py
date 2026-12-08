@@ -1,6 +1,6 @@
 """SDLC handoff artifacts (spec Section 3).
 
-Deliberate deviations from the spec's sketch, all in service of the Claude
+Deliberate deviations from the spec's sketch, all in service of the OpenAI
 structured-outputs API (which requires ``additionalProperties: false`` and so
 rejects free-form ``dict`` fields) and of traceability:
 

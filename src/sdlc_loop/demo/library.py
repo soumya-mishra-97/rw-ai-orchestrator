@@ -23,7 +23,7 @@ from sdlc_loop.llm.fake_client import ScriptedLLMClient
 from sdlc_loop.llm.types import LLMClient, LLMRequest, LLMResponse
 
 SIMULATOR = "simulator"
-RunSource = Literal["claude", "example", "simulator"]
+RunSource = Literal["openai", "example", "simulator"]
 
 SCENARIO_1_REQUEST = (
     "Add real-time fraud scoring to our card payments flow. Problem: our core payments engine "

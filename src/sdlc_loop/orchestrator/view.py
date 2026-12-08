@@ -155,7 +155,7 @@ class RunView(StrictModel):
     title: str
     requirement: str
     status: str  # RunStatus value, or "queued" / "rejected"
-    source: str | None  # "claude" / "example" / "simulator"
+    source: str | None  # "openai" / "example" / "simulator"
     started_at: str | None
     finished_at: str | None
     error: str | None

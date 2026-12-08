@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/.idea/lodestar.iml" filepath="$PROJECT_DIR$/.idea/lodestar.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/robert-walters-ai-orchestrator.iml" filepath="$PROJECT_DIR$/.idea/robert-walters-ai-orchestrator.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/scopeveyra-backend.iml" filepath="$PROJECT_DIR$/.idea/scopeveyra-backend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/talentflow-backend.iml" filepath="$PROJECT_DIR$/.idea/talentflow-backend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/terrapulse-backend.iml" filepath="$PROJECT_DIR$/.idea/terrapulse-backend.iml" />
+    </modules>
+  </component>
+</project>

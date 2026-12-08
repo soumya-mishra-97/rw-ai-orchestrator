@@ -1,6 +1,6 @@
-"""Startup mode selection: live (Claude API) or demo (curated examples + simulator).
+"""Startup mode selection: live (OpenAI API) or demo (curated examples + simulator).
 
-``SDLC_MODE=auto`` (the default) chooses live when Anthropic credentials are
+``SDLC_MODE=auto`` (the default) chooses live when OpenAI credentials are
 found *and* accepted by the API, otherwise demo, and records why. Forcing
 ``live`` fails fast with instructions instead of silently degrading, and
 ``demo`` never touches the network. Both modes drive the same orchestrator,
@@ -20,7 +20,7 @@ from sdlc_loop.demo.library import DemoLibrary, DemoLLMClient
 from sdlc_loop.llm.types import LLMClient
 from sdlc_loop.orchestrator import OrchestratorMode
 
-CREDENTIAL_ENV_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+CREDENTIAL_ENV_VARS = ("OPENAI_API_KEY",)
 
 
 class LiveModeUnavailableError(RuntimeError):
@@ -36,7 +36,7 @@ class Runtime:
 
 
 def load_environment(env_file: Path = Path(".env")) -> None:
-    """Export ``.env`` into the process so the Anthropic SDK can read its key.
+    """Export ``.env`` into the process so the OpenAI SDK can read its key.
 
     Real environment variables always win (``override=False``).
     """
@@ -45,9 +45,7 @@ def load_environment(env_file: Path = Path(".env")) -> None:
 
 
 def credentials_present() -> bool:
-    if any(os.environ.get(name) for name in CREDENTIAL_ENV_VARS):
-        return True
-    return (Path.home() / ".config" / "anthropic").is_dir()  # `ant auth login` profile
+    return any(os.environ.get(name, "").strip() for name in CREDENTIAL_ENV_VARS)
 
 
 def _demo(settings: Settings, reason: str) -> Runtime:
@@ -62,18 +60,18 @@ def resolve_runtime(settings: Settings, requested: str | None = None) -> Runtime
     if not credentials_present():
         if requested == "live":
             raise LiveModeUnavailableError(
-                "Live mode needs Anthropic credentials: set ANTHROPIC_API_KEY in the "
-                "environment or in .env (or run `ant auth login`)."
+                "Live mode needs OpenAI credentials: set OPENAI_API_KEY in the "
+                "environment or in .env."
             )
-        return _demo(settings, "No Anthropic credentials were found (ANTHROPIC_API_KEY is unset).")
+        return _demo(settings, "No OpenAI credentials were found (OPENAI_API_KEY is unset).")
 
-    from sdlc_loop.llm.anthropic_client import AnthropicLLMClient
+    from sdlc_loop.llm.openai_client import OpenAILLMClient
 
-    client = AnthropicLLMClient(
-        max_retries=settings.anthropic_max_retries, timeout_s=settings.anthropic_timeout_s
+    client = OpenAILLMClient(
+        max_retries=settings.openai_max_retries, timeout_s=settings.openai_timeout_s
     )
     if settings.verify_credentials and (problem := client.verify(settings.tier1_model)):
         if requested == "live":
-            raise LiveModeUnavailableError(f"Anthropic credentials are unusable: {problem}.")
-        return _demo(settings, f"Anthropic credentials were found but {problem}.")
-    return Runtime(OrchestratorMode.LIVE, "Anthropic credentials found and verified.", client, None)
+            raise LiveModeUnavailableError(f"OpenAI credentials are unusable: {problem}.")
+        return _demo(settings, f"OpenAI credentials were found but {problem}.")
+    return Runtime(OrchestratorMode.LIVE, "OpenAI credentials found and verified.", client, None)

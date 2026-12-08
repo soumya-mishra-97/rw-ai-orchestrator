@@ -4,12 +4,12 @@ This note covers what is implemented, as opposed to what is only described. Each
 
 ## Secrets
 
-- The Anthropic key is read **only** by the Anthropic SDK from the environment (`ANTHROPIC_API_KEY`, or an `ant auth login` profile). It is never a field on our `Settings` object, so it cannot be logged, serialised into a checkpoint or returned by the API.
+- The OpenAI key is read **only** by the OpenAI SDK from the environment (`OPENAI_API_KEY`). It is never a field on our `Settings` object, so it cannot be logged, serialised into a checkpoint or returned by the API.
 - `.env` is exported into the process at startup (`runtime.load_environment`), so a key kept there reaches the SDK. Real environment variables always take precedence over `.env`.
 - At startup the key is verified with one free `models.retrieve` call. `SDLC_MODE=auto` falls back to demo mode on failure and shows the reason, without the key, in the UI; `SDLC_MODE=live` refuses to start. The key itself is never displayed or logged.
 - `.env.example` is committed and `.env` is git-ignored. A pre-commit hook fails any commit that adds a `.env` file, and `detect-private-key` runs on every commit.
 - API keys for the service (`SDLC_API_KEYS`) are compared with `hmac.compare_digest` to avoid timing leaks.
-- **Production:** keys come from a secret manager (AWS Secrets Manager or Vault) through workload identity, and the Anthropic key is replaced by workload identity federation. Nothing is long-lived in the environment.
+- **Production:** keys come from a secret manager (AWS Secrets Manager or Vault) through workload identity, and the OpenAI API key is rotated and injected at runtime. No key is committed to source control.
 
 ## PII
 

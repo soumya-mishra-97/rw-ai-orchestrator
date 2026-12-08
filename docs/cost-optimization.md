@@ -23,38 +23,25 @@ _Not yet populated: requires a live run (`make eval`; `make eval-batch` for the 
 
 ### Pre-measurement estimate (clearly an estimate)
 
-Until a live run exists, this is what the offline harness (`make eval-offline`) computes for Scenario 1 from the curated (hand-authored) fixture artifacts. The basis:
-
-- token counts are estimated at ~4 characters per token;
-- list prices;
-- **no Sonnet thinking tokens** (real output will be higher);
-- no caching modelled.
-
-It shows the *shape* of the savings, not their size.
-
-| Lever | Before | After | Estimated saving |
-|---|---|---|---|
-| Model routing | All on Sonnet 5: $0.122 / run | Routed: $0.084 / run | ~31% |
-| Minimal context passing (user-message tokens) | Full history: ~33.6k tokens / run | Minimal: ~16.1k tokens / run | ~52% fewer tokens |
-| Tiered judge | 5 judge calls / run on Sonnet | 5 on Haiku, 0 needing confirmation (scripted scores) | — (depends on live score distribution) |
+The previous provider's numerical estimates do not apply to OpenAI. Re-run `make eval-offline` for estimates from curated fixture sizes, then `make eval` for real OpenAI usage. Offline token counts use roughly four characters per token and do not predict output quality, retries or cache hit rates.
 
 ## The levers
 
 ### 1. Model routing by risk, not by default
 
-**What.** Haiku 4.5 ($1/$5 per MTok) runs PM, BA and QA. Sonnet 5 ($2/$10) always runs Architect and Dev, plus any final retry or post-critical retry. See [`llm/model_router.py`](../src/sdlc_loop/llm/model_router.py).
+**What.** GPT-4.1 mini ($0.40/$1.60 per MTok) runs PM, BA and QA. GPT-4.1 ($2/$8) always runs Architect and Dev, plus any final retry or post-critical retry. See [`llm/model_router.py`](../src/sdlc_loop/llm/model_router.py).
 
-**Measured by.** Each call logs `cost_all_tier2_usd`, the same token counts re-priced on Sonnet. The `--routing-policy all_tier2` ablation measures the baseline for real, because Sonnet may write longer or shorter output than Haiku.
+**Measured by.** Each call logs `cost_all_tier2_usd`, the same token counts re-priced on GPT-4.1. The `--routing-policy all_tier2` ablation measures the baseline for real, because GPT-4.1 may write longer or shorter output than GPT-4.1 mini.
 
-**Tradeoff.** Haiku may need more retries on PM and BA. The metric that decides is **cost per completed run including retries**, not cost per call. If Haiku's first-attempt pass rate on BA→Architect turns out low enough that retries erase the saving, the fix is one line: move BA's default tier. Architect and Dev are deliberately *not* routed down. A bad design costs a Sonnet Dev call, a QA call, several judge calls and possibly a human, which is far more than the Haiku saving.
+**Tradeoff.** GPT-4.1 mini may need more retries on PM and BA. The metric that decides is **cost per completed run including retries**, not cost per call. If GPT-4.1 mini's first-attempt pass rate on BA→Architect turns out low enough that retries erase the saving, the fix is one line: move BA's default tier. Architect and Dev are deliberately *not* routed down. A bad design costs a GPT-4.1 Dev call, a QA call, several judge calls and possibly a human, which is far more than the GPT-4.1 mini saving.
 
 ### 2. Tiered evaluator
 
-**What.** The Haiku judge runs first. The Sonnet judge re-scores only borderline results (3.0 ≤ mean < 4.0) and results about to page a human.
+**What.** The GPT-4.1 mini judge runs first. The GPT-4.1 judge re-scores only borderline results (3.0 ≤ mean < 4.0) and results about to page a human.
 
-**Measured by.** The share of evaluations resolved by Tier 1 alone, and the number of Tier 2 confirmations. The `--no-tiered-evaluator` ablation puts every judgement on Sonnet.
+**Measured by.** The share of evaluations resolved by Tier 1 alone, and the number of Tier 2 confirmations. The `--no-tiered-evaluator` ablation puts every judgement on GPT-4.1.
 
-**Tradeoff.** A Haiku *false pass* is never re-checked, because clear passes skip confirmation. That is the risk this lever buys, and it is why the judge benchmark reports its false-rejection and detection rates, and why the human-agreement study tracks false passes specifically.
+**Tradeoff.** A GPT-4.1 mini *false pass* is never re-checked, because clear passes skip confirmation. That is the risk this lever buys, and it is why the judge benchmark reports its false-rejection and detection rates, and why the human-agreement study tracks false passes specifically.
 
 ### 3. Deterministic pre-gate
 
@@ -66,26 +53,13 @@ It shows the *shape* of the savings, not their size.
 
 ### 4. Prompt caching, and why it matters *less* than you might expect here
 
-**What.** The system prompt is laid out as `[shared preamble + rubric]` (breakpoint 1, byte-identical for every persona) followed by `[persona prompt]` (breakpoint 2). Only the user message varies. Because caches are model-scoped, one entry per model serves every persona. See [`llm/cache.py`](../src/sdlc_loop/llm/cache.py).
+**What.** OpenAI automatically caches matching prompt prefixes. Stable shared instructions and the rubric come first, followed by the persona prompt and then per-call user content. See [`llm/cache.py`](../src/sdlc_loop/llm/cache.py).
 
-**The measured constraint.** The static prefix is about 1,750–1,890 tokens (preamble plus rubric about 1,570, persona prompt 180–320).
+Both GPT-4.1 and GPT-4.1 mini support caching from 1,024 tokens. Their cached-input price is 25% of the normal input price, with no cache-write premium. Eligibility is estimated locally; actual savings use API-reported `cached_tokens`. OpenAI includes cached tokens in its input total, so the transport subtracts them before recording uncached input to avoid double counting.
 
-| Model | Minimum cacheable prefix | Does our prefix cache? |
-|---|---|---|
-| Sonnet 5 (Architect, Dev, Tier 2 judge) | 1,024 | **Yes.** Reads bill at 0.1× |
-| Haiku 4.5 (PM, BA, QA, Tier 1 judge) | 4,096 | **No.** Silently uncached |
+`SDLC_PROMPT_CACHING=false` adds a unique leading isolation id to each request, preventing stable-prefix reuse for the no-cache ablation. This is needed because OpenAI caching is automatic and has no per-request disable flag.
 
-This is asserted in `test_cache_layout_and_eligibility` and reported as the measured cache-hit rate. It is not assumed.
-
-**Should the Haiku prefix be padded past 4,096?** The arithmetic, per Haiku call:
-
-- Today: about 1,885 uncached tokens, roughly $0.0019.
-- Padded to 4,096 and cached: a read costs 0.1 × 4,096 = 410 token-equivalents, roughly $0.0004. The cache write costs 1.25 × 4,096, and it happens about once per 5-minute window.
-- A run makes about 8 Haiku calls, so padding would save roughly $0.007 per run, **provided the extra ~2,200 tokens are useful**, for example one worked exemplar per artifact type.
-
-I did not do it. The saving is under 10% of a run's cost, and padding with filler is a quality risk with no upside. It belongs in a quality experiment ("do exemplars raise first-attempt pass rates?") where the caching saving comes along for free.
-
-**The honest conclusion.** At these prompt sizes, caching is a minor lever. The money is in output tokens (Dev's code, Sonnet's adaptive thinking) and in avoided calls (retries, judge confirmations). That is why levers 1–3 and 7 come first.
+Cache hits depend on traffic and prefix reuse. Cost reductions must be measured alongside retries and output quality, rather than assumed from eligibility. See [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching).
 
 ### 5. Minimal context passing
 
@@ -97,15 +71,15 @@ I did not do it. The saving is under 10% of a run's cost, and padding with fille
 
 ### 6. Structured outputs, plus one bounded repair
 
-**What.** `output_config.format` carries a JSON schema generated from the Pydantic models, so the API constrains decoding to valid JSON. Pydantic then checks the constraints the API cannot express, such as unique ids and score ranges. On failure there is **one** repair call with the validation error appended.
+**What.** `text.format` carries a JSON schema generated from the Pydantic models, so the API constrains decoding to valid JSON. Pydantic then checks the constraints the API cannot express, such as unique ids. On failure there is **one** repair call with the validation error appended.
 
 **Measured by.** The parse-failure rate (`parse_failure` audit rows ÷ calls). Every failure is a wasted call, and every repair is logged.
 
-**Tradeoff.** The first use of a new schema adds compilation latency, after which the schema is cached for 24 hours. Schemas also cannot use free-form dicts, which is why the artifacts use typed sub-models.
+**Tradeoff.** The first use of a new schema adds compilation latency, and subsequent requests can reuse it. Schemas also cannot use free-form dicts, which is why the artifacts use typed sub-models.
 
 ### 7. Batch API for evaluation runs
 
-**What.** A pipeline is sequential within a run but independent across runs. [`llm/batch_client.py`](../src/sdlc_loop/llm/batch_client.py) parks each run's pending call. Once every concurrent run is waiting, or after 20 s, it submits all parked calls as a single Message Batch. The graph code is unchanged. With 9 concurrent runs, each pipeline stage becomes about one batch.
+**What.** A pipeline is sequential within a run but independent across runs. [`llm/batch_client.py`](../src/sdlc_loop/llm/batch_client.py) parks each run's pending call. Once every concurrent run is waiting, or after 20 s, it submits all parked calls as a single OpenAI batch. The graph code is unchanged. With 9 concurrent runs, each pipeline stage becomes about one batch.
 
 **Measured by.** `cost_sync_usd` versus the billed cost on batched calls. The expected saving is exactly 50% of token cost.
 
@@ -113,7 +87,7 @@ I did not do it. The saving is under 10% of a run's cost, and padding with fille
 
 ### Also in the design
 
-- **Effort control.** Sonnet runs with `effort=medium` (`SDLC_TIER2_EFFORT`), which bounds adaptive-thinking tokens. Those are billed as output tokens at the highest rate in the system.
+- **Effort control.** The default GPT-4.1 models do not support reasoning effort, so the transport omits `SDLC_TIER2_EFFORT`. Output is bounded by each persona's `max_output_tokens`.
 - **Revise, don't regenerate.** Retries include the previous attempt, so the model makes targeted fixes instead of producing a fresh artifact that may introduce new defects. This costs more input tokens per retry and is expected to need fewer retries. It can be switched off with `SDLC_INCLUDE_PREVIOUS_ATTEMPT_ON_RETRY=false` to measure the effect.
 - **Bounded worst case.** At most 3 attempts per handoff, at most 2 judge calls per attempt and 1 repair per call, which caps the cost of a pathological run. The expensive failure mode, an infinite retry loop, is structurally impossible.
 

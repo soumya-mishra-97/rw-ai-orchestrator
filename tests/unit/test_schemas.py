@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from anthropic import transform_schema
+from openai.lib._pydantic import to_strict_json_schema
 from pydantic import BaseModel, ValidationError
 
 from sdlc_loop.schemas import (
@@ -41,14 +41,13 @@ def _walk(node: Any) -> list[dict[str, Any]]:
 @pytest.mark.parametrize("model", OUTPUT_MODELS, ids=lambda m: m.__name__)
 def test_output_schemas_are_structured_output_compatible(model: type[BaseModel]) -> None:
     """Every object must be closed and free of constraints the API rejects."""
-    schema = transform_schema(model)
+    schema = to_strict_json_schema(model)
     for node in _walk(schema):
         if node.get("type") == "object":
             assert node.get("additionalProperties") is False, node
-        for banned in ("minimum", "maximum", "minLength", "maxItems"):
-            assert banned not in node, (banned, node)
-        # the API accepts minItems only as 0 or 1 (the SDK moves anything else to the description)
-        assert node.get("minItems", 0) in (0, 1), node
+            # OpenAI requires every property, including nullable/defaulted fields.
+            assert set(node["required"]) == set(node.get("properties", {})), node
+        assert "default" not in node, node
 
 
 def test_fixture_artifacts_validate(script: dict[str, list[Any]]) -> None:

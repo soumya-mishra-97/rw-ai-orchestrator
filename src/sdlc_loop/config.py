@@ -2,7 +2,7 @@
 
 All tunables live here and are read from environment variables (prefix ``SDLC_``)
 or a local ``.env`` file. Secrets are deliberately *not* modelled here: the
-Anthropic SDK reads ``ANTHROPIC_API_KEY`` itself, so the key never lands in a
+OpenAI SDK reads ``OPENAI_API_KEY`` itself, so the key never lands in a
 settings object that could be logged or serialised.
 """
 
@@ -46,16 +46,16 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SDLC_", env_file=".env", extra="ignore")
 
     # Runtime mode
-    # auto: live when Anthropic credentials are found and verified, otherwise demo.
+    # auto: live when OpenAI credentials are found and verified, otherwise demo.
     mode: Literal["auto", "live", "demo"] = "auto"
     verify_credentials: bool = True  # one free models.retrieve call at startup
 
     # Models
-    tier1_model: str = "claude-haiku-4-5-20251001"
-    tier2_model: str = "claude-sonnet-5"
+    tier1_model: str = "gpt-4.1-mini"
+    tier2_model: str = "gpt-4.1"
     tier2_effort: Literal["low", "medium", "high"] = "medium"
-    anthropic_max_retries: int = Field(default=3, ge=0, le=10)
-    anthropic_timeout_s: float = Field(default=600.0, gt=0)
+    openai_max_retries: int = Field(default=3, ge=0, le=10)
+    openai_timeout_s: float = Field(default=600.0, gt=0)
 
     # Reliability engine (Section 5)
     max_retries_per_handoff: int = Field(default=2, ge=0, le=5)

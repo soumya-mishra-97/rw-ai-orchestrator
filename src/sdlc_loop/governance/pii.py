@@ -52,7 +52,7 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str], _Validator | None], ...] = (
     (
         "PHONE",
         # (?<![\w-]) / (?![\w-]): digits glued to an identifier by a hyphen
-        # (model ids like claude-haiku-4-5-20251001, run ids) are not phone numbers.
+        # (model ids like gpt-4.1-mini, run ids) are not phone numbers.
         re.compile(r"(?<![\w-])\+?\d{1,3}[ .-]?\(?\d{2,4}\)?[ .-]?\d{3,4}[ .-]?\d{3,4}(?![\w-])"),
         None,
     ),

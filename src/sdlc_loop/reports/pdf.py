@@ -86,12 +86,12 @@ DECISION_TONE = {
     "ABORT": "danger",
 }
 SOURCE_LABEL = {
-    "claude": "Live (Claude API)",
+    "openai": "Live (OpenAI API)",
     "example": "Demo: curated example",
     "simulator": "Demo: local simulator",
 }
 SOURCE_NOTE = {
-    "claude": "Live run: tokens and cost are as reported by the Claude API.",
+    "openai": "Live run: tokens and cost are as reported by the OpenAI API.",
     "example": (
         "Curated example: the agents replayed hand-authored outputs; token and cost figures "
         "are estimates."

@@ -27,7 +27,7 @@ def test_subject_extraction(requirement: str, subject: str) -> None:
 
 def _request(persona: Persona, content: str, attempt: int = 1) -> LLMRequest:
     return LLMRequest(
-        model_id="claude-haiku-4-5-20251001",
+        model_id="gpt-4.1-mini",
         system=(SystemBlock("system"),),
         user_content=content,
         output_schema=ProblemBrief,
@@ -42,7 +42,7 @@ def test_pm_first_draft_is_rejected_and_retry_passes() -> None:
     request = f"<{tag}>\nBuild a Leave Management System\n</{tag}>"
     draft = client.complete(_request(Persona.PM, request))
     revised = client.complete(_request(Persona.PM, request, attempt=2))
-    assert draft.model_id == SIMULATOR_MODEL  # never passed off as Claude output
+    assert draft.model_id == SIMULATOR_MODEL  # never passed off as OpenAI output
 
     def judged(text: str) -> JudgeOutput:
         content = (

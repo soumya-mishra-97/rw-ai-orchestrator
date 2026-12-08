@@ -90,7 +90,7 @@ def call_structured[T: BaseModel](
             value = schema.model_validate_json(response.text)
         except ValidationError as exc:
             error = f"{exc.error_count()} validation error(s): {exc.errors()[:5]}"
-            if response.stop_reason == "max_tokens":
+            if response.stop_reason in {"max_tokens", "max_output_tokens"}:
                 error = f"output truncated at max_tokens; {error}"
         outcome.records.append(
             CallRecord(

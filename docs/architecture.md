@@ -60,10 +60,10 @@ flowchart LR
     V -- no, after 1 repair --> DR[Deterministic RETRY/ESCALATE]
     V -- yes --> P{Deterministic pre-gate<br/>blocking finding?}
     P -- yes --> DR
-    P -- no --> J1[Tier 1 judge<br/>Haiku: 5 scores + feedback]
+    P -- no --> J1[Tier 1 judge<br/>GPT-4.1 mini: 5 scores + feedback]
     J1 --> C{Borderline 3.0–3.99<br/>or would ESCALATE?}
     C -- no --> VR[Verdict rule in code]
-    C -- yes --> J2[Tier 2 judge<br/>Sonnet re-scores; authoritative]
+    C -- yes --> J2[Tier 2 judge<br/>GPT-4.1 re-scores; authoritative]
     J2 --> VR
     J1 -. invalid output .-> FC[Fail closed → ESCALATE]
     VR --> OUT{PASS / RETRY / ESCALATE}
@@ -73,8 +73,8 @@ flowchart LR
 |---|---|---|
 | Schema validation | Pydantic validates the structured output. On failure there is one repair call with the validation error appended. | 0 tokens, or 1 repair call |
 | Deterministic pre-gate ([`quality/checks.py`](../src/sdlc_loop/quality/checks.py)) | Rejects unambiguous structural defects before any judge runs: a story with no trace link, a risk with no mitigation, generated code that does not parse, a story that is neither implemented nor stubbed. Softer findings are passed to the judge as hints. | 0 tokens |
-| Tier 1 judge | Scores the five rubric dimensions from 1 to 5 and writes actionable feedback. | 1 Haiku call |
-| Tier 2 confirmation | Runs only when the Tier 1 overall score falls in 3.0–3.99, or when Tier 1's verdict would page a human. | 1 Sonnet call, only when needed |
+| Tier 1 judge | Scores the five rubric dimensions from 1 to 5 and writes actionable feedback. | 1 GPT-4.1 mini call |
+| Tier 2 confirmation | Runs only when the Tier 1 overall score falls in 3.0–3.99, or when Tier 1's verdict would page a human. | 1 GPT-4.1 call, only when needed |
 | Verdict rule | PASS needs mean ≥ 4.0, every dimension ≥ 3 and no critical flag (any dimension scored 1). | 0 tokens |
 
 The gate **fails closed**. If the judge cannot produce valid output, the artifact goes to a human. An unevaluated artifact never passes.
@@ -121,7 +121,7 @@ src/sdlc_loop/
 ├── orchestrator/        Master Orchestrator (validate → plan → dispatch) + browser view model
 ├── web/static/          UI: index.html, app.css, app.js (no build step)
 ├── demo/                demo mode: curated examples, the local simulator, DemoLLMClient
-├── runtime.py           startup choice of live (Claude) or demo mode
+├── runtime.py           startup choice of live (OpenAI) or demo mode
 ├── config.py            Settings (env / .env); every cost lever is a switch
 ├── schemas/             Pydantic v2 contracts: artifacts, rubric/evaluation, human review
 ├── prompts/             *.md prompt files (spec §6 verbatim) + shared preamble + rubric
@@ -129,10 +129,10 @@ src/sdlc_loop/
 │   ├── types.py         LLMClient Protocol, LLMRequest/Response, TokenUsage
 │   ├── models.py        model catalog: prices, cache minimums, capabilities
 │   ├── model_router.py  persona × attempt → tier (spec §4)
-│   ├── cache.py         cache-breakpoint layout (shared prefix first)
+│   ├── cache.py         stable-prefix layout (shared prefix first)
 │   ├── token_meter.py   cost + counterfactuals (no-cache, all-Tier-2, sync)
-│   ├── anthropic_client.py  Claude API: structured outputs, streaming
-│   ├── batch_client.py  Message Batches micro-batcher for evals
+│   ├── openai_client.py  OpenAI API: structured outputs, streaming
+│   ├── batch_client.py  OpenAI Batch micro-batcher for evals
 │   └── fake_client.py   scripted and fault-injecting clients (tests, evals)
 ├── agents/              one module per persona + evaluator; base = structured call + repair
 ├── quality/checks.py    deterministic pre-gate
@@ -151,9 +151,9 @@ evals/                   run_eval, metrics, report, fault_injection, agreement
 
 | Spec | Built | Why |
 |---|---|---|
-| `dict` / `list[dict]` fields (`components`, `files`, `traceability`, `dimension_scores`) | Typed sub-models | The Claude structured-outputs API requires `additionalProperties: false` on every object, so free-form dicts cannot be enforced. Typed models also meet the "no raw dicts across modules" standard. |
+| `dict` / `list[dict]` fields (`components`, `files`, `traceability`, `dimension_scores`) | Typed sub-models | The OpenAI structured-outputs API requires `additionalProperties: false` on every object, so free-form dicts cannot be enforced. Typed models also meet the "no raw dicts across modules" standard. |
 | `acceptance_criteria: list[str]` | Criteria carry ids (`US-1-AC2`) | QA test cases reference criteria by id, which makes coverage computable (see QA uncovered-criteria metric). |
 | QA reports pass/fail | `TestPlan.execution` is attached by code from a real run | The prompt says "never assumed results". Code enforces it: the model cannot write that field. |
 | Judge returns an `EvaluationRecord` | Judge returns `JudgeOutput` (scores + feedback); code computes mean, critical flag and verdict | Model arithmetic should never decide a gate. |
 | QA output is not gated | Same | The spec defines four handoffs. QA's output is instead checked for acceptance-criterion coverage by metric. |
-| Temperature 0 for the judge | Not sent | Anthropic SDK 1.x and current models reject sampling parameters. Judge consistency is **measured** instead, as the verdict-flip rate across repeats in the judge benchmark. |
+| Temperature 0 for the judge | Not sent | The default GPT-4.1 models use the API defaults. Judge consistency is **measured** instead, as the verdict-flip rate across repeats in the judge benchmark. |

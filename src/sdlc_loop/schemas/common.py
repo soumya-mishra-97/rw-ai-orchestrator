@@ -11,7 +11,7 @@ class StrictModel(BaseModel):
     """Immutable, closed-world model.
 
     ``extra="forbid"`` doubles as the ``additionalProperties: false`` that the
-    Claude structured-outputs API requires on every object.
+    OpenAI structured-outputs API requires on every object.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

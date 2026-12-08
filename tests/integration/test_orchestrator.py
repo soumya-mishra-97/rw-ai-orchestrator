@@ -100,8 +100,8 @@ def test_plan_routes_architect_and_dev_to_tier2(
         Persona.PM, Persona.BA, Persona.ARCHITECT, Persona.DEV, Persona.QA,
     ]  # fmt: skip
     models = {s.persona: s.model for s in plan.steps}
-    assert models[Persona.ARCHITECT] == models[Persona.DEV] == "claude-sonnet-5"
-    assert models[Persona.PM] == "claude-haiku-4-5-20251001"
+    assert models[Persona.ARCHITECT] == models[Persona.DEV] == "gpt-4.1"
+    assert models[Persona.PM] == "gpt-4.1-mini"
     assert [s.gate_label for s in plan.steps] == [
         "PM→BA", "BA→Architect", "Architect→Dev", "Dev→QA", None,
     ]  # fmt: skip
@@ -184,7 +184,7 @@ def test_live_triage_accepts_and_is_audited(
     assert result.assessment.clarifications == ["Which warehouses?", "Barcode or RFID?"]
     triage = [e for e in container.audit.events(result.run_id) if e.persona == "orchestrator"
               and e.event_type is AuditEventType.PERSONA_CALL]  # fmt: skip
-    assert len(triage) == 1 and triage[0].model == "claude-haiku-4-5-20251001"
+    assert len(triage) == 1 and triage[0].model == "gpt-4.1-mini"
 
 
 def test_live_triage_rejects_non_requirements_before_any_agent_runs(

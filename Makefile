@@ -11,8 +11,11 @@ install: ## Install dependencies (uv) and git hooks
 	uv run pre-commit install || true
 
 # ---------------------------------------------------------------- run the application
-start: ## Start the app (UI + API): live if ANTHROPIC_API_KEY works, otherwise demo
+start: ## Start the app (UI + API): live if OPENAI_API_KEY works, otherwise demo
 	uv run sdlc serve --port $(PORT)
+
+local: ## Local browser app on 127.0.0.1, without app API-key authentication
+	SDLC_API_KEYS= PYTHONPATH=src uv run python -m sdlc_loop.cli serve --host 127.0.0.1 --port $(PORT) --mode auto
 
 dev: ## Development server with auto-reload
 	uv run sdlc serve --port $(PORT) --reload
@@ -40,7 +43,7 @@ docker-run: ## Run the image (reads .env if present) on :8000
 eval: ## Golden scenarios x TRIALS, live, then splice results into docs
 	uv run python -m evals.run_eval --trials $(TRIALS) --update-docs
 
-eval-batch: ## Same as eval but through the Message Batches API (50% cheaper, slower)
+eval-batch: ## Same as eval but through the OpenAI Batch API (50% cheaper, slower)
 	uv run python -m evals.run_eval --trials $(TRIALS) --batch --label batch
 
 eval-ablations: ## Re-run with each cost lever switched off (before/after numbers)
@@ -74,5 +77,5 @@ format: ## Auto-format
 clean: ## Remove local runtime data and caches
 	rm -rf var .pytest_cache .mypy_cache .ruff_cache .coverage
 
-.PHONY: help install start dev prod ui run demo docker-build docker-run eval eval-batch \
+.PHONY: help install start local dev prod ui run demo docker-build docker-run eval eval-batch \
 	eval-ablations eval-offline judge-bench anti-pattern test lint format clean

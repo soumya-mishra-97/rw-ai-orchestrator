@@ -48,7 +48,7 @@ MIN_CHARS, MAX_CHARS, MIN_WORDS = 12, 4000, 3
 
 
 class OrchestratorMode(StrEnum):
-    LIVE = "live"  # Claude API
+    LIVE = "live"  # OpenAI API
     OFFLINE = "offline"  # demo: curated examples, simulator for everything else
 
 
@@ -318,7 +318,7 @@ class MasterOrchestrator:
             triage.title or text[:60],
             [],
             checks,
-            source="claude",
+            source="openai",
             clarifications=triage.clarifications_needed[:3],
         )
 

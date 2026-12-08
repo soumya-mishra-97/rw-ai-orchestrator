@@ -146,7 +146,7 @@ def _run_safely(fn: Callable[[], object]) -> None:
 def create_app(
     container: Container, *, demo: DemoLLMClient | None = None, mode_note: str | None = None
 ) -> FastAPI:
-    """``demo`` given → demo mode (curated examples + simulator); otherwise live Claude calls."""
+    """``demo`` given → demo mode (curated examples + simulator); otherwise live OpenAI calls."""
     service = RunService(container)
     mode = OrchestratorMode.OFFLINE if demo is not None else OrchestratorMode.LIVE
     orchestrator = MasterOrchestrator(container, service, mode=mode, demo=demo)
@@ -158,7 +158,7 @@ def create_app(
     )
     app.state.api_keys = parse_keys(container.settings.api_keys)
     app.state.mode_note = mode_note or (
-        "Demo mode." if demo is not None else "Live mode (Claude API)."
+        "Demo mode." if demo is not None else "Live mode (OpenAI API)."
     )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

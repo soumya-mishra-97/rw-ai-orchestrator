@@ -35,9 +35,15 @@ def test_card_requires_luhn() -> None:
 
 
 def test_identifiers_are_not_mistaken_for_phone_numbers() -> None:
-    # Regression: the audit log's second-pass redaction used to turn the model id
-    # claude-haiku-4-5-20251001 into claude-haiku-4-<PHONE_1> in the browser view.
-    for text in ("claude-haiku-4-5-20251001", "run-39d052021b93", "US-1-AC2", "2026-12-21"):
+    # Regression: the audit log's second-pass redaction must preserve numeric ids.
+    for text in (
+        "gpt-4.1-mini",
+        "gpt-4.1-mini-2025-04-14",
+        "model-4-5-20251001",
+        "run-39d052021b93",
+        "US-1-AC2",
+        "2026-12-21",
+    ):
         assert RegexRedactor().redact(text).text == text
     assert RegexRedactor().redact("call 415-555-0132 now").counts == {"PHONE": 1}
 

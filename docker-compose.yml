@@ -5,7 +5,7 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - path: .env        # ANTHROPIC_API_KEY for live mode; omit the file for demo mode
+      - path: .env        # OPENAI_API_KEY for live mode; omit the file for demo mode
         required: false
     environment:
       SDLC_MODE: ${SDLC_MODE:-auto}

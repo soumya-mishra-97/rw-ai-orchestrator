@@ -44,10 +44,10 @@ class Container:
 def build_container(settings: Settings, llm: LLMClient | None = None) -> Container:
     settings.ensure_dirs()
     if llm is None:
-        from sdlc_loop.llm.anthropic_client import AnthropicLLMClient
+        from sdlc_loop.llm.openai_client import OpenAILLMClient
 
-        llm = AnthropicLLMClient(
-            max_retries=settings.anthropic_max_retries, timeout_s=settings.anthropic_timeout_s
+        llm = OpenAILLMClient(
+            max_retries=settings.openai_max_retries, timeout_s=settings.openai_timeout_s
         )
     redactor = build_redactor(settings.pii_backend)
     audit = AuditLog(settings.audit_db, redactor)

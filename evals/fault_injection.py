@@ -30,10 +30,10 @@ from sdlc_loop.demo.library import example_client
 from sdlc_loop.governance.pii import RegexRedactor
 from sdlc_loop.graph.routing import GatePolicy, GateState
 from sdlc_loop.graph.state import SDLCState
-from sdlc_loop.llm.anthropic_client import AnthropicLLMClient
 from sdlc_loop.llm.cache import CachePolicy
 from sdlc_loop.llm.fake_client import FaultInjectingLLMClient
 from sdlc_loop.llm.model_router import ModelRouter
+from sdlc_loop.llm.openai_client import OpenAILLMClient
 from sdlc_loop.llm.token_meter import compute_cost
 from sdlc_loop.llm.types import LLMClient
 from sdlc_loop.logging_setup import configure_logging
@@ -88,7 +88,7 @@ def judge(
     """Run every labeled case through the evaluator ``repeats`` times."""
     configure_logging("WARNING", json_output=False)
     settings = Settings()
-    llm: LLMClient = example_client() if offline else AnthropicLLMClient()
+    llm: LLMClient = example_client() if offline else OpenAILLMClient()
     deps = AgentDeps(llm=llm, router=ModelRouter(settings), cache=CachePolicy(enabled=True),
                      settings=settings)  # fmt: skip
     evaluator = EvaluatorAgent(deps, GatePolicy.from_settings(settings))
@@ -171,7 +171,7 @@ def pipeline(offline: bool = False) -> None:
     """Inject the flawed Architect design into attempt 1 of a real Scenario 1 run."""
     configure_logging("WARNING", json_output=False)
     flawed = next(c for c in build_cases() if c.id == "F3-design-rest-webhook").artifact
-    inner: LLMClient = example_client() if offline else AnthropicLLMClient()
+    inner: LLMClient = example_client() if offline else OpenAILLMClient()
     llm = FaultInjectingLLMClient(inner, {("persona:architect", 1): flawed})
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     settings = Settings(data_dir=ROOT / "evals" / "reports" / f"{stamp}-anti-pattern")

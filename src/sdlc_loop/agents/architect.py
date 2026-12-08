@@ -16,7 +16,7 @@ from sdlc_loop.schemas.common import Persona
 class ArchitectAgent(PersonaAgent):
     persona = Persona.ARCHITECT
     output_model = TechnicalDesign
-    max_tokens = 16000  # includes adaptive-thinking tokens on Tier 2
+    max_tokens = 16000  # maximum structured design output
 
     def context_sections(self, state: SDLCState) -> list[ContextSection]:
         req = state.get("requirements")

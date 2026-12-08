@@ -4,8 +4,8 @@ Three layers, cheapest first:
 
 1. **Deterministic pre-gate** (:mod:`sdlc_loop.quality.checks`) — structural
    defects are rejected in code for zero tokens.
-2. **Tier 1 judge** (Haiku) scores the five rubric dimensions.
-3. **Tier 2 confirmation** (Sonnet) re-scores only when the Tier 1 result is
+2. **Tier 1 judge** (GPT-4.1 mini) scores the five rubric dimensions.
+3. **Tier 2 confirmation** (GPT-4.1) re-scores only when the Tier 1 result is
    borderline (3.0 ≤ overall < 4.0) or would page a human. The Tier 2 verdict is
    authoritative.
 

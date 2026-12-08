@@ -3,7 +3,7 @@
 This document explains how a feature requirement travels from the browser, through FastAPI and the Master Orchestrator, to the agents and back to the screen. It also covers how live and demo modes work.
 
 ```bash
-make start        # live if ANTHROPIC_API_KEY works, otherwise demo → http://127.0.0.1:8000
+make start        # live if OPENAI_API_KEY works, otherwise demo → http://127.0.0.1:8000
 make ui           # demo mode + open the browser
 ```
 
@@ -28,7 +28,7 @@ sequenceDiagram
     participant API as FastAPI (api/app.py)
     participant MO as Master Orchestrator
     participant G as LangGraph pipeline
-    participant L as LLM backend (Claude / demo)
+    participant L as LLM backend (OpenAI / demo)
     participant A as Audit log
     User->>B: enters requirement, clicks Generate Intelligent SDLC Blueprint
     B->>API: POST /api/orchestrate
@@ -73,7 +73,7 @@ The orchestrator is the single entry point between a requirement and the agents.
 
 1. **Validate.** Checks run cheapest first, so an invalid request never pays for a pipeline run:
    - **Rule checks** (0 tokens): not empty, 12–4,000 characters, at least 3 words.
-   - **Live mode:** a Haiku triage call asks "is this a software requirement?". It rejects questions, small talk and pure prompt-injection text before any agent runs.
+   - **Live mode:** a GPT-4.1 mini triage call asks "is this a software requirement?". It rejects questions, small talk and pure prompt-injection text before any agent runs.
    - **Demo mode:** it picks the source of the outputs. A requirement that matches a curated example replays that example; **any other requirement goes to the simulator**.
 2. **Plan.** It lists, per step, the agent, its model tier, what the agent receives and produces, and which evaluator gate follows.
 3. **Dispatch.** It hands the redacted requirement to the LangGraph state machine.
@@ -96,13 +96,13 @@ The orchestrator deliberately does not use an LLM to choose the next agent. That
 
 | `SDLC_MODE` | Credentials found and verified | Credentials missing | Credentials rejected |
 |---|---|---|---|
-| `auto` (default) | **live** | demo ("No Anthropic credentials were found") | demo, with the reason ("…was rejected (401)") |
+| `auto` (default) | **live** | demo ("No OpenAI credentials were found") | demo, with the reason ("…was rejected (401)") |
 | `live` | **live** | startup fails with instructions | startup fails with the reason |
 | `demo` | demo (the key is never used) | demo | demo |
 
-"Verified" means one free `models.retrieve` call succeeds. `.env` is loaded into the process at startup; before this release it was never loaded, so a key placed only in `.env` did not reach the Anthropic SDK.
+"Verified" means one free `models.retrieve` call succeeds. `.env` is loaded into the process at startup; before this release it was never loaded, so a key placed only in `.env` did not reach the OpenAI SDK.
 
-**What differs between the modes.** Only the LLM backend. In live mode it is the Anthropic client. In demo mode it is `DemoLLMClient`, which sends each run to one of two sources:
+**What differs between the modes.** Only the LLM backend. In live mode it is the OpenAI client. In demo mode it is `DemoLLMClient`, which sends each run to one of two sources:
 
 - **A curated example** ([`demo/library.py`](../src/sdlc_loop/demo/library.py)): hand-authored outputs in the exact shape of model output, written to show specific evaluator behaviour. "Build a Leave Management System" shows a borderline BA score confirmed by the Tier-2 judge, then a retry. Golden scenario 1 shows a critical legacy-constraint violation, then a Tier-2 retry.
 - **The simulator** ([`demo/simulator.py`](../src/sdlc_loop/demo/simulator.py)), used for every other requirement:
@@ -113,7 +113,7 @@ The orchestrator deliberately does not use an LLM to choose the next agent. That
 
 Everything else is identical in both modes: the orchestrator, the gates, the retry and escalation rules, human review, the code verifier and the audit log.
 
-**Labelling.** The UI never presents simulated or curated output as Claude output. Each run carries a source badge (*Claude (live)*, *Curated example*, *Simulated (no model)*), simulated calls report the model `local-simulator` at $0, and the workflow plan notes that the listed Claude models are live-mode routing, not what produced the run.
+**Labelling.** The UI never presents simulated or curated output as OpenAI output. Each run carries a source badge (*OpenAI (live)*, *Curated example*, *Simulated (no model)*), simulated calls report the model `local-simulator` at $0, and the workflow plan notes that the listed OpenAI models are live-mode routing, not what produced the run.
 
 ## 5. How the output is rendered
 
@@ -148,7 +148,7 @@ Everything else is identical in both modes: the orchestrator, the gates, the ret
 | Expanded code files collapsed and log scroll reset every second | Every poll re-rendered the whole page | Re-render only when the server's version changes (204 otherwise); preserve open files and selections |
 | New requirements were refused in demo mode ("needs live mode") | Demo mode could only replay fixtures | The simulator runs any requirement through the full workflow |
 | A key in `.env` did not enable live mode | `.env` was never exported to the process | `load_environment()` at startup; real environment variables still take precedence |
-| Model ids shown as `claude-haiku-4-<PHONE_1>` | PII phone pattern matched digits inside hyphenated ids | Pattern ignores hyphen-joined digits; regression test |
+| Numeric model ids shown with `<PHONE_1>` placeholders | PII phone pattern matched digits inside hyphenated ids | Pattern ignores hyphen-joined digits; regression test |
 | Sidebar showed an API-key field with auth off | CSS `display` overrode the `hidden` attribute | Global `[hidden] { display: none !important }` |
 | Page overflowed horizontally on narrow screens | `1fr` grid track grew to the widest table | `minmax(0, 1fr)`; long tokens wrap |
 | Unreadable yellow notice | Light text inherited onto a light background in dark mode | Every colour is an explicit pair per theme; the banner is white on deep blue (10.4:1) in both themes |
@@ -157,7 +157,7 @@ Everything else is identical in both modes: the orchestrator, the gates, the ret
 
 ![Feature requirement input, dark theme](images/ui-1-requirement.png)
 
-**1. Feature Requirement.** Dark theme by default, in Times New Roman. The compact status bar at the top shows the mode (orange dot: demo with the local simulator and no API cost; green dot: live, Claude connected) and why that mode was chosen. The chips fill in curated examples; any other text also works.
+**1. Feature Requirement.** Dark theme by default, in Times New Roman. The compact status bar at the top shows the mode (orange dot: demo with the local simulator and no API cost; green dot: live, OpenAI connected) and why that mode was chosen. The chips fill in curated examples; any other text also works.
 
 ![Workflow progress and agent cards](images/ui-2-progress-and-agents.png)
 

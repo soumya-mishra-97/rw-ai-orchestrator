@@ -13,32 +13,32 @@ The pipeline has fixed stages, conditional edges on a verdict, and a pause-for-a
 | Alternative | Why not |
 |---|---|
 | CrewAI / role-play multi-agent frameworks | These optimise for agents negotiating among themselves. This pipeline needs a *deterministic* control flow, where the reliability rules live in code rather than in an agent's judgement. |
-| Claude Agent SDK / an agentic tool loop per persona | Each persona is a single structured transformation (artifact in, artifact out) with no tools to call. An open-ended agent loop per stage would add tokens, latency and variance for no gain. |
+| OpenAI Agents SDK / an agentic tool loop per persona | Each persona is a single structured transformation (artifact in, artifact out) with no tools to call. An open-ended agent loop per stage would add tokens, latency and variance for no gain. |
 | Hand-rolled loop | Feasible, but I would be re-implementing durable pause/resume and checkpointing. LangGraph supplies exactly those and little else. |
 
 The graph is kept thin. All decision logic lives in pure functions ([`graph/routing.py`](../src/sdlc_loop/graph/routing.py)) and agents sit behind a `Protocol`, so replacing LangGraph would mean rewriting one ~120-line builder, not the system.
 
-## Models: Claude Haiku 4.5 (Tier 1) and Claude Sonnet 5 (Tier 2), routed asymmetrically
+## Models: GPT-4.1 mini (Tier 1) and GPT-4.1 (Tier 2), routed asymmetrically
 
 | Persona | Default | Tier 2 when | Reasoning |
 |---|---|---|---|
-| PM, BA, QA | Haiku 4.5 | Final retry, or after a critical flag | These are extraction and structuring tasks with a written rubric. Haiku handles them at half Sonnet's price, and the retry ladder catches its misses. |
-| **Architect** | **Sonnet 5, always** | — | A design error is the most expensive error in the pipeline: it propagates into code and tests, and legacy-constraint violations originate here. Saving a few cents on this call is the wrong trade. |
-| **Dev** | **Sonnet 5, always** | — | Same reasoning, and generated code is actually parsed and optionally executed downstream. |
-| Evaluator | Haiku 4.5 | Borderline score (3.0–3.99) or a pending human escalation | Most artifacts are clearly good or clearly bad, and a cheap judge settles those. Sonnet is spent only where the verdict is uncertain or a human's time is at stake. |
+| PM, BA, QA | GPT-4.1 mini | Final retry, or after a critical flag | These are extraction and structuring tasks with a written rubric. GPT-4.1 mini has one fifth of GPT-4.1's input and output token prices, and the retry ladder catches its misses. |
+| **Architect** | **GPT-4.1, always** | — | A design error is the most expensive error in the pipeline: it propagates into code and tests, and legacy-constraint violations originate here. Saving a few cents on this call is the wrong trade. |
+| **Dev** | **GPT-4.1, always** | — | Same reasoning, and generated code is actually parsed and optionally executed downstream. |
+| Evaluator | GPT-4.1 mini | Borderline score (3.0–3.99) or a pending human escalation | Most artifacts are clearly good or clearly bad, and a cheap judge settles those. GPT-4.1 is spent only where the verdict is uncertain or a human's time is at stake. |
 
-This asymmetry is a judgement call, and it can be tested: `SDLC_ROUTING_POLICY=all_tier2` runs the "everything on Sonnet" baseline, and every call also logs its re-priced Tier 2 cost.
+This asymmetry is a judgement call, and it can be tested: `SDLC_ROUTING_POLICY=all_tier2` runs the "everything on GPT-4.1" baseline, and every call also logs its re-priced Tier 2 cost.
 
 **Model features used:**
 
-- Structured outputs (`output_config.format` with a JSON schema generated from the Pydantic models).
-- Adaptive thinking on Sonnet 5, which is its default, with `effort=medium` to cap thinking spend.
-- Prompt caching with explicit breakpoints.
-- The Message Batches API for evals.
+- Structured outputs (`text.format` with a JSON schema generated from the Pydantic models).
+- GPT-4.1 models do not use reasoning-effort parameters; the transport omits them.
+- Automatic prompt caching of stable prefixes from 1,024 tokens.
+- The OpenAI Batch API for evals.
 
-Sampling parameters are not sent, because SDK 1.x and current models reject them.
+Sampling parameters are left at their API defaults.
 
-**Why not Opus for the Architect?** Sonnet 5 at $2/$10 per million tokens against Opus 5 at $5/$25. The eval measures whether Sonnet's Architect output passes the gate on the first attempt. If it did not, upgrading the model would be a one-line change in `SDLC_TIER2_MODEL`, backed by numbers.
+**Model prices.** GPT-4.1 mini costs $0.40/$1.60 per million input/output tokens; GPT-4.1 costs $2/$8. Cached input is 25% of the normal input rate. See the [OpenAI model catalog](https://developers.openai.com/api/docs/models/gpt-4.1) and [`llm/models.py`](../src/sdlc_loop/llm/models.py). The catalog also supports their `2025-04-14` snapshots. Select a catalog entry with `SDLC_TIER1_MODEL` or `SDLC_TIER2_MODEL`.
 
 ## Validation: Pydantic v2 at every boundary
 

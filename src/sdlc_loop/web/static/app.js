@@ -24,7 +24,7 @@ const STATUS_TEXT = {
   blocked_for_human: "Waiting for reviewer", rejected: "Rejected", pass: "PASS", retry: "RETRY",
   escalate: "ESCALATE", accept_as_is: "ACCEPTED", retry_with_guidance: "RETRY (human)", abort: "ABORTED",
 };
-const SOURCE_TEXT = { claude: "Claude (live)", example: "Curated example", simulator: "Simulated (no model)" };
+const SOURCE_TEXT = { openai: "OpenAI (live)", example: "Curated example", simulator: "Simulated (no model)" };
 const GLYPH = { passed: "✓", human: "✓", retry: "↻", review: "!", failed: "✕" };
 
 const state = {
@@ -78,6 +78,8 @@ function storage(key, value) {
   return null;
 }
 function apiKey() {
+  const field = $("apikey");
+  if (state.config?.auth_required && !$("apikey-wrap").hidden) return field.value.trim();
   try { return sessionStorage.getItem("sdlc-api-key") || ""; } catch { return ""; }
 }
 function authHeaders(extra = {}) {
@@ -138,10 +140,10 @@ async function boot() {
   }
 
   if (config.auth_required) {
-    $("apikey-wrap").hidden = false;
     $("apikey").value = apiKey();
-    $("apikey").addEventListener("change", (e) => {
-      try { sessionStorage.setItem("sdlc-api-key", e.target.value); } catch { /* blocked */ }
+    $("apikey-wrap").hidden = false;
+    $("apikey").addEventListener("input", (e) => {
+      try { sessionStorage.setItem("sdlc-api-key", e.target.value.trim()); } catch { /* blocked */ }
     });
   }
   $("submit").addEventListener("click", submit);
@@ -164,7 +166,7 @@ function renderStatusBar(config) {
       "Local simulator active", el("span", { class: "sep" }, "·"), "No API cost",
       el("span", { class: "reason" }, config.mode_reason), guideLink]
     : [el("span", { class: "dot passed" }), el("b", {}, "Live Mode"), el("span", { class: "sep" }, "·"),
-      "Claude connected", el("span", { class: "sep" }, "·"), `${config.tier1_model.name} + ${config.tier2_model.name}`,
+      "OpenAI connected", el("span", { class: "sep" }, "·"), `${config.tier1_model.name} + ${config.tier2_model.name}`,
       el("span", { class: "reason" }, config.mode_reason), guideLink]);
 }
 
@@ -205,6 +207,11 @@ async function submit() {
   }
   $("run").hidden = true;
   box.hidden = false;
+  if (res.status === 401 && state.config.auth_required) {
+    fill(box, "Enter a valid App API key in the sidebar. Use the operator key from SDLC_API_KEYS (the part before :operator). This is separate from OPENAI_API_KEY. For local use without app authentication, start the server with make local.");
+    $("apikey").focus();
+    return;
+  }
   const reasons = res.body && res.body.assessment ? res.body.assessment.reasons : null;
   const detail = res.body && res.body.detail;
   fill(box, reasons
@@ -510,7 +517,7 @@ function renderFinal(v) {
   const sourceNote = {
     simulator: "Simulated run: agents filled templates and a rule-based judge scored them; no model was called.",
     example: "Curated example: the agents replayed hand-authored outputs; token and cost figures are estimates.",
-    claude: "Live run: tokens and cost are as reported by the Claude API.",
+    openai: "Live run: tokens and cost are as reported by the OpenAI API.",
   }[v.source];
   const reportNote = el("span", { class: "muted", role: "status" });
   const download = el("button", { class: "btn primary", type: "button",
@@ -561,7 +568,7 @@ function renderMetrics(v) {
   const timed = v.stages.filter((s) => s.started_at && s.finished_at);
   const stageMs = timed.length ? timed.reduce((sum, s) => sum + Date.parse(s.finished_at) - Date.parse(s.started_at), 0) / timed.length : null;
   const t = v.totals;
-  const live = v.source === "claude";
+  const live = v.source === "openai";
   const noModel = "no model calls in this run";
   const tiles = [
     [pct(firstPass), "first-pass success", "gates passed on attempt 1"],
@@ -569,7 +576,7 @@ function renderMetrics(v) {
     [stageMs === null ? "—" : duration(stageMs), "average stage time", "wall-clock per finished stage"],
     [live && t.llm_calls ? `${Math.round(t.llm_latency_ms / t.llm_calls)} ms` : "—", "average model latency", live ? "per LLM call" : noModel],
     [live && t.input_tokens ? pct(t.cache_read_tokens / t.input_tokens) : "—", "cache hit rate", live ? "input tokens read from cache" : noModel],
-    [compact(t.input_tokens + t.output_tokens), "total tokens", v.source === "claude" ? "as billed" : "estimated (≈4 chars/token)"],
+    [compact(t.input_tokens + t.output_tokens), "total tokens", v.source === "openai" ? "as billed" : "estimated (≈4 chars/token)"],
   ];
   fill($("metrics"), tiles.map(([b, s, small]) => el("div", { class: "stat" }, el("b", {}, b), el("span", {}, s), el("small", {}, small))));
 

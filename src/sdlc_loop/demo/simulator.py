@@ -1,4 +1,4 @@
-"""Deterministic stand-in for Claude when no API key is configured.
+"""Deterministic stand-in for OpenAI when no API key is configured.
 
 It lets demo mode run *any* requirement through the real orchestrator, graph,
 evaluator gates, retry logic, code verifier and audit log. It is not a language

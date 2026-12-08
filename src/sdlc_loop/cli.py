@@ -122,8 +122,8 @@ def run(
     except Exception as exc:
         console.print(f"[red]Run failed:[/] {type(exc).__name__}: {exc}")
         console.print(
-            "Live runs need Claude API credentials (ANTHROPIC_API_KEY in the environment or "
-            ".env, or `ant auth login`). Use --offline to replay the curated Scenario 1 example."
+            "Live runs need OpenAI API credentials (OPENAI_API_KEY in the environment or "
+            ".env). Use --offline to replay the curated Scenario 1 example."
         )
         raise typer.Exit(1) from exc
     _print_snapshot(snap)
@@ -209,7 +209,7 @@ def serve(
     host: str = "127.0.0.1",
     port: int = 8000,
     mode: Annotated[
-        str, typer.Option(help="auto (live if Anthropic credentials work) | live | demo")
+        str, typer.Option(help="auto (live if OpenAI credentials work) | live | demo")
     ] = "auto",
     offline: Annotated[bool, typer.Option("--offline", help="Alias for --mode demo.")] = False,
     reload: Annotated[bool, typer.Option(help="Restart on code changes (development).")] = False,
